@@ -4,7 +4,7 @@ Tags: email validation, disposable email, temporary email, email verification, s
 Requires at least: 5.0
 Tested up to: 6.4
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -17,8 +17,13 @@ Validate email addresses in real-time to prevent fake signups. Detects disposabl
 = Key Features =
 
 * **Disposable Email Detection** - Block 5,000+ temporary email providers like Guerrilla Mail, TempMail, 10MinuteMail, and more
-* **MX Record Verification** - Verify that the email domain can actually receive mail
-* **Risk Scoring** - Get a risk assessment (low, medium, high, critical) for each email
+* **Scam Domain Blocking** - Automatically block emails from known scam and fraud domains
+* **MX Record Verification** - Verify that the email domain can actually receive mail (mx_exists)
+* **Risk Scoring** - Get a risk assessment (low, medium, high, critical) for each email via risk_score and risk_factors
+* **Deliverability Score** - 0-100 score indicating likelihood of successful email delivery
+* **SPF & DMARC Checks** - Verify domain authentication records
+* **Email Normalization** - Detect aliased emails with normalized_email, is_aliased, and alias_type fields
+* **Typo Suggestions** - did_you_mean field suggests corrections for common domain typos
 * **Real-time Validation** - Optional instant validation as users type
 * **Multiple Form Support** - Works with WordPress registration, WooCommerce, Contact Form 7, Gravity Forms, WPForms, and more
 
@@ -85,6 +90,14 @@ Yes, we use HTTPS for all API calls and we don't store the email addresses you v
 
 == Changelog ==
 
+= 1.1.0 =
+* Updated API endpoint from /v1/validate to /v1/check
+* Updated response parsing to match current API format (flat response, no success/data wrapper)
+* Fixed risk_score field name (was riskScore, now snake_case)
+* Added scam domain blocking option (scam_domain field)
+* Added new API response fields: deliverability_score, spf, dmarc, normalized_email, is_aliased, alias_type, email_provider, blacklisted_mx, free_email, did_you_mean
+* Updated settings page with scam domain blocking toggle
+
 = 1.0.0 =
 * Initial release
 * WordPress registration validation
@@ -97,6 +110,9 @@ Yes, we use HTTPS for all API calls and we don't store the email addresses you v
 * Caching for improved performance
 
 == Upgrade Notice ==
+
+= 1.1.0 =
+Updated to use the current Mailchk API (/v1/check). Adds scam domain blocking and support for new API response fields. Please update to ensure compatibility.
 
 = 1.0.0 =
 Initial release of Mailchk Email Validation plugin.

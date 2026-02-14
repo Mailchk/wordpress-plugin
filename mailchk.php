@@ -3,7 +3,7 @@
  * Plugin Name: Mailchk Email Validation
  * Plugin URI: https://mailchk.io/integrations/wordpress
  * Description: Validate email addresses in real-time to prevent fake signups. Detects disposable, temporary, and invalid emails.
- * Version: 1.0.0
+ * Version: 1.1.0
  * Author: Mailchk
  * Author URI: https://mailchk.io
  * License: GPL v2 or later
@@ -20,7 +20,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Plugin constants
-define('MAILCHK_VERSION', '1.0.0');
+define('MAILCHK_VERSION', '1.1.0');
 define('MAILCHK_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('MAILCHK_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('MAILCHK_API_URL', 'https://api.mailchk.io/v1');
@@ -117,6 +117,10 @@ class Mailchk_Plugin {
             'sanitize_callback' => 'sanitize_text_field'
         ));
         register_setting('mailchk_settings', 'mailchk_block_disposable', array(
+            'sanitize_callback' => 'absint',
+            'default' => 1
+        ));
+        register_setting('mailchk_settings', 'mailchk_block_scam_domains', array(
             'sanitize_callback' => 'absint',
             'default' => 1
         ));
@@ -223,7 +227,7 @@ class Mailchk_Plugin {
         }
 
         // Make API request
-        $response = wp_remote_post(MAILCHK_API_URL . '/validate', array(
+        $response = wp_remote_post(MAILCHK_API_URL . '/check', array(
             'timeout' => 30,
             'headers' => array(
                 'Content-Type' => 'application/json',
@@ -237,14 +241,13 @@ class Mailchk_Plugin {
             return array('valid' => true, 'error' => $response->get_error_message());
         }
 
+        $code = wp_remote_retrieve_response_code($response);
         $body = wp_remote_retrieve_body($response);
-        $data = json_decode($body, true);
+        $result = json_decode($body, true);
 
-        if (!isset($data['success']) || !$data['success']) {
-            return array('valid' => true, 'error' => $data['error'] ?? 'Unknown error');
+        if ($code !== 200 || !is_array($result) || isset($result['error'])) {
+            return array('valid' => true, 'error' => $result['error'] ?? 'Unknown error');
         }
-
-        $result = $data['data'];
 
         // Cache for 24 hours
         set_transient($cache_key, $result, DAY_IN_SECONDS);
@@ -260,21 +263,26 @@ class Mailchk_Plugin {
             return false;
         }
 
+        // Block invalid emails
+        if (isset($result['valid']) && !$result['valid']) {
+            return true;
+        }
+
         // Block disposable emails
         if (get_option('mailchk_block_disposable', true) && !empty($result['disposable'])) {
             return true;
         }
 
-        // Block high risk emails
-        if (get_option('mailchk_block_high_risk', true)) {
-            if (isset($result['riskScore']) && in_array($result['riskScore'], array('high', 'critical'))) {
-                return true;
-            }
+        // Block scam domain emails
+        if (get_option('mailchk_block_scam_domains', true) && !empty($result['scam_domain'])) {
+            return true;
         }
 
-        // Block invalid emails
-        if (isset($result['valid']) && !$result['valid']) {
-            return true;
+        // Block high risk emails
+        if (get_option('mailchk_block_high_risk', true)) {
+            if (isset($result['risk_score']) && in_array($result['risk_score'], array('high', 'critical'))) {
+                return true;
+            }
         }
 
         return false;
@@ -434,7 +442,7 @@ class Mailchk_Plugin {
         }
 
         // Test the API connection
-        $response = wp_remote_post(MAILCHK_API_URL . '/validate', array(
+        $response = wp_remote_post(MAILCHK_API_URL . '/check', array(
             'timeout' => 30,
             'headers' => array(
                 'Content-Type' => 'application/json',
@@ -456,7 +464,7 @@ class Mailchk_Plugin {
             wp_send_json_error(array('message' => __('Invalid API key', 'mailchk')));
         }
 
-        if ($code !== 200 || !isset($data['success']) || !$data['success']) {
+        if ($code !== 200 || !is_array($data) || isset($data['error'])) {
             wp_send_json_error(array('message' => $data['error'] ?? __('Unknown error', 'mailchk')));
         }
 
@@ -469,6 +477,7 @@ class Mailchk_Plugin {
     public static function activate() {
         // Set default options
         add_option('mailchk_block_disposable', 1);
+        add_option('mailchk_block_scam_domains', 1);
         add_option('mailchk_block_high_risk', 1);
         add_option('mailchk_validate_comments', 0);
         add_option('mailchk_realtime_validation', 0);

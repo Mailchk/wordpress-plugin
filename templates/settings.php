@@ -79,6 +79,18 @@ $has_api_key = !empty($api_key);
                             </td>
                         </tr>
                         <tr>
+                            <th scope="row"><?php esc_html_e('Block Scam Domains', 'mailchk'); ?></th>
+                            <td>
+                                <label>
+                                    <input type="checkbox"
+                                           name="mailchk_block_scam_domains"
+                                           value="1"
+                                           <?php checked(get_option('mailchk_block_scam_domains', true)); ?>>
+                                    <?php esc_html_e('Block emails from known scam and fraud domains', 'mailchk'); ?>
+                                </label>
+                            </td>
+                        </tr>
+                        <tr>
                             <th scope="row"><?php esc_html_e('Block High Risk Emails', 'mailchk'); ?></th>
                             <td>
                                 <label>
